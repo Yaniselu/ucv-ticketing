@@ -736,7 +736,8 @@ export function buildStructure(root, layout, mats, { lowSpec = false } = {}) {
     trussGeo.push(beam(at(k, PLINTH_Y), at(k + 1, MIDY), 0.22))
     trussGeo.push(beam(at(k + 1, PLINTH_Y), at(k, MIDY), 0.22))
   }
-  for (const y of [PLINTH_Y + 0.3, MIDY, 24]) {
+  // inelele orizontale doar sus (la podium nu e nicio grindă: spre porți se trece liber printre stâlpi)
+  for (const y of [MIDY, 24]) {
     const [ax, az] = look(y)
     trussGeo.push(new THREE.TubeGeometry(ellipseCurve(ax - 1.0, az - 1.0, y), 256, 0.3, 5, true).toNonIndexed())
   }

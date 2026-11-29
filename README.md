@@ -64,13 +64,13 @@ Modelată după planurile și fotografiile arhitecților (DICO & ȚIGĂNAȘ) și
   - sub peluze sunt parcările, cu mașini, liniile locurilor și corpuri de iluminat în tavan;
   - în colțurile de sud, podiumul iese în consolă pe stâlpi în V, iar aleile auto intră sub el.
 - **Tribuna 1:** spre ea coboară taluzuri de gazon. Scara principală are 14 m lățime, cu podest și mâini curente.
-- **Scările dintre teren și podium** sunt doar cele din OpenStreetMap: una la nord și două spre Tribuna 2. Spre sud se urcă pe esplanadă. Lifturile vitrate pentru persoanele cu dizabilități sunt la cele două accese marcate pe planul stadionului. Unde sursele nu arată scări, nu am pus.
+- **Scările dintre teren și podium** sunt doar cele din OpenStreetMap: una la nord și două spre Tribuna 2. Spre sud se urcă pe esplanadă: la mijloc în trepte, pe laturi pe rampe. Nu există lifturi pe podium. Unde sursele nu arată scări, nu am pus.
 - **Porțile cu turnichete** sunt sub streașina fațadei, la cele 21 de accese din planul oficial: turnichete tripod, cititoare de bilete și bare de dirijare. Numele porților sunt cele de pe bilete (Poarta 6, Poarta 8, Peluza Sud, Tribuna 1, VIP / Loje, Acces oaspeți).
 - **Esplanada Stadion** coboară spre Bd. Ilie Balaci:
   - pe mijloc, cinci linii ondulate de câte cinci trepte; pe laturi, rampe;
   - dale de granit de 60×40 cm;
   - gazon ridicat cu ziduri-bancă de beton, copaci și stâlpi de iluminat.
-- **Curțile de lumină:** trei, coborâte până la parter (două cu gazon, una cu mașini), cu balustrade de sticlă.
+- **Marginea de sud a podiumului:** nu are goluri; cele două spații verzi de acolo (OSM) sunt straturi de gazon ridicate, la nivelul podiumului, cu zid-bancă.
 - **Statuia lui Ion Oblemenco:** bronz, pe soclu de granit cu placă, pe esplanadă, la poziția din OSM.
 - **Imaginea satelit:** umbra stadionului „pictată” în ea e luminată, ca terenul de la nord să nu pară pătat.
 
@@ -262,7 +262,7 @@ Pasul locurilor: 0,45 m pe tribune, 0,42 m pe peluze (rândurile lor sunt mai lu
 
 Pentru orice loc (din coș, din vederea din scaun sau din „Biletele mele”), butonul „Cum ajung aici” arată tot drumul, pe hartă și în pași:
 1. **Cu ce vii:** stațiile RAT Craiova din jur, cu liniile care opresc acolo (din relațiile de rută OpenStreetMap: „Ciupercă” – 7; două stații „Stadion” – 10, respectiv 20, 29b, E1T; „Helin” – 20, 29b, E1R), stația de taxi și parcarea cea mai apropiată, ordonate după cât mergi pe jos.
-2. **Pe jos până la stadion:** drumul cel mai scurt pe străzile și aleile reale (graful străzilor din OSM), cu numele străzilor, apoi pe scările podiumului, pe esplanada dinspre Bd. Ilie Balaci sau cu liftul (pentru scaune rulante, doar liftul).
+2. **Pe jos până la stadion:** drumul cel mai scurt pe străzile și aleile reale (graful străzilor din OSM), cu numele străzilor, apoi pe scările podiumului sau pe esplanada dinspre Bd. Ilie Balaci (pentru scaune rulante, pe rampele de pe laturile esplanadei).
 3. **Poarta:** turnichetele potrivite locului, de pe planul stadionului (Poarta 6 pentru Peluza Nord, Poarta 8 pentru Tribuna 2, Peluza Sud, Tribuna 1, accesul VIP / Loje, accesul oaspeților, accesele pentru persoane cu dizabilități), cea mai apropiată de sector.
 4. **Înăuntru:** vomitorul sectorului (cu numărul pe el), culoarul dintre inele, scara cea mai apropiată de loc, rândul și al câtelea scaun e de la scară, spre stânga sau spre dreapta. Sectoarele de sus din Tribuna 1 (G, presa, I), colțurile și sectorul oaspeților se iau pe sus, din spatele tribunei; VIP-ul prin lounge; lojele pe nivelul lor.
 

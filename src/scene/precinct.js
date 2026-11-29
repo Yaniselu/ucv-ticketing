@@ -5,7 +5,7 @@
 //    de sud podiumul iese în consolă pe stâlpi în V, iar aleile auto intră sub el;
 //  – Esplanada dinspre Bd. Ilie Balaci coboară de la podium spre bulevard în cinci trepte late, pe
 //    linii ondulate, cu rampe pe laturi; spațiile verzi sunt ridicate, cu ziduri-bancă de beton;
-//  – trei curți de lumină coboară până la parter (două cu gazon, una cu mașini);
+//  – la marginea de sud a podiumului, două straturi de gazon ridicate și o zonă pavată (fără goluri);
 //  – taluzuri înierbate spre Tribuna 1, scări cu podest și balustrade, lifturi pentru persoanele cu
 //    dizabilități, porțile cu turnichete sub streașina fațadei (numele porților ca pe bilete);
 //  – statuia lui Ion Oblemenco pe esplanadă.
@@ -379,7 +379,7 @@ export function precinctRings() {
   const outerRing = Array.from({ length: 240 }, (_, k) => edgeXZ((k / 240) * 2 * Math.PI, 9.5)).flat()
   return [outerRing, ESPLANADE, GRASS.west, GRASS.eastA, GRASS.eastB]
 }
-// copacii de pe esplanadă și din curțile de lumină (ca în imaginile din satelit)
+// copacii de pe esplanadă și din straturile de gazon de la marginea de sud (ca în imaginile din satelit)
 const TREES = [[-50, 150], [-47, 128], [-53, 162], [78, 150], [69, 166], [84, 128], [74, 140], [66, 112], [60, 128], [-30, 116], [-1, 122]]
 export function precinctTrees() {
   return TREES.map(([x, z]) => [x, z, lastSurfaceAt?.(x, z)?.y ?? 0])
@@ -427,21 +427,15 @@ export function buildPrecinct(root, { lowSpec = false } = {}) {
     bridges.push([L0, R0, back(R), back(L)])
   }
   // lifturile: la cele două accese pentru persoane cu dizabilități de pe planul stadionului
-  const LIFTS = [36, -36].map((deg) => {
-    const t = deg * D2R
-    const f = edgeFrame(t)
-    const [cx, cz] = edgeXZ(t, 3.0)
-    const [ex, ez] = edgeXZ(t, -1)
-    const w = 1.1
-    bridges.push([[ex - f.tx * w, ez - f.tz * w], [ex + f.tx * w, ez + f.tz * w], [cx + f.tx * w - f.nx * 1.3, cz + f.tz * w - f.nz * 1.3], [cx - f.tx * w - f.nx * 1.3, cz - f.tz * w - f.nz * 1.3]])
-    return { x: cx, z: cz, f, t }
-  })
+  // nu există lifturi pe podium: persoanele în scaun rulant urcă pe rampele de pe laturile esplanadei
   accessInfo = {
     stairs: stairs.map((st, k) => ({
       top: st.top, bottom: [st.top[0] + st.ax * (st.prof.total + 0.6), st.top[1] + st.az * (st.prof.total + 0.6)],
       w: st.w, osm: k < OSM_STEPS.length,
     })),
-    lifts: LIFTS.map((l) => ({ bottom: [l.x + l.f.nx * 1.6, l.z + l.f.nz * 1.6], top: edgeXZ(l.t, -1.5) })),
+    lifts: [],
+    // rampele de pe laturile esplanadei (vest și est), fără trepte
+    ramps: [{ bottom: [-45, 176], top: [-50, 124] }, { bottom: [52, 180], top: [52, 126] }],
     // esplanada dinspre Bd. Ilie Balaci: de la trotuar urcă în trepte până la nivelul podiumului
     esplanade: [-28, 4, 38].map((x) => ({ bottom: [x, 181], top: [x, 124] })),
   }
@@ -452,11 +446,13 @@ export function buildPrecinct(root, { lowSpec = false } = {}) {
   const wells = { A: toPts(WELLS.A), B: toPts(WELLS.B), C: toPts(WELLS.C) }
   const wellsMP = PC.union(...Object.values(wells).map(mp))
   const bridgesMP = PC.union(...bridges.map(mp))
-  let deck = PC.difference(PC.union([[outer]], bridgesMP), [[ellRing(CONC.ax, CONC.az)]], wellsMP)
+  let deck = PC.difference(PC.union([[outer]], bridgesMP), [[ellRing(CONC.ax, CONC.az)]])
   const deckBB = bboxOf(deck)
-  const esp = mp(toPts(ESPLANADE))
-  const lawnsRaw = { west: mp(toPts(GRASS.west)), eastA: mp(toPts(GRASS.eastA)), eastB: mp(toPts(GRASS.eastB)) }
-  const upperOut = PC.difference(PC.union(esp, ...Object.values(lawnsRaw)), [[outer]], wellsMP, bridgesMP)
+  // cele trei zone de la marginea de sud (OSM le scoate din esplanadă) sunt la nivelul platoului de sus:
+  // nu sunt goluri; A e pavată, B și C sunt straturi de gazon ridicate
+  const esp = PC.union(mp(toPts(ESPLANADE)), wellsMP)
+  const lawnsRaw = { west: mp(toPts(GRASS.west)), eastA: mp(toPts(GRASS.eastA)), eastB: mp(toPts(GRASS.eastB)), wellB: mp(wells.B), wellC: mp(wells.C) }
+  const upperOut = PC.difference(PC.union(esp, ...Object.values(lawnsRaw)), [[outer]], bridgesMP)
   const lawns = Object.fromEntries(Object.entries(lawnsRaw).map(([k, v]) => [k, PC.intersection(v, upperOut)]))
   const lawnsAll = PC.union(...Object.values(lawns))
   const paved = PC.difference(upperOut, lawnsAll)
@@ -491,10 +487,7 @@ export function buildPrecinct(root, { lowSpec = false } = {}) {
   const wellFloor = { A: 0.03, B: 0.1, C: 0.1 }
   const lawnBB = Object.fromEntries(Object.entries(lawns).map(([k, v]) => [k, bboxOf(v)]))
   const sideBB = bboxOf(sideMP)
-  const wellAt = (x, z) => {
-    for (const k of ['A', 'B', 'C']) if (ringPip(wells[k], x, z)) return k
-    return null
-  }
+  const wellAt = () => null // nu există curți coborâte: podiumul e continuu
   const inConc = (x, z) => (x / CONC.ax) ** 2 + (z / CONC.az) ** 2 < 1
   const bridgeAt = (x, z) => bridges.some((b) => ringPip(b, x, z))
   const deckAt = (x, z) => {
@@ -554,8 +547,6 @@ export function buildPrecinct(root, { lowSpec = false } = {}) {
   for (const m of Object.values(lawns)) fillMulti(B.lawn, gridSplit(m, 3), (x, z) => sideH(x, z) + BED)
   // fundul curților de lumină
   const wellGround = new Buf()
-  fillMulti(wellGround, mp(wells.A), () => wellFloor.A)
-  fillMulti(B.lawn, PC.union(mp(wells.B), mp(wells.C)), () => wellFloor.B)
   // iarba de lângă podium văzută pe satelit (în afara podiumului, a scărilor și a peluzelor din OSM)
   {
     const stairFoot = stairs.map((s) => {
@@ -626,6 +617,9 @@ export function buildPrecinct(root, { lowSpec = false } = {}) {
     const yo1 = o1 ? o1.y : 0
     const n3 = [nx, 0, nz]
     if (Math.max(yIn0 - yo0, yIn1 - yo1) < 0.02) return
+    // marginea interioară a podiumului e linia fațadei vitrate: acolo sunt ușile și turnichetele,
+    // fără balustradă sau gard
+    if (kind === 'deck' && Math.abs(Math.hypot(mx / CONC.ax, mz / CONC.az) - 1) < 0.01) return
     // marginea podiumului: sub ea parterul e liber (front), cu grinda albă de margine
     if (kind === 'deck') {
       const m = offsetOf(mx, mz)
@@ -811,24 +805,6 @@ export function buildPrecinct(root, { lowSpec = false } = {}) {
       }
     }
   }
-  // curtea de lumină A: parcare deschisă, cu două rânduri de mașini
-  {
-    const [a, b, c, d] = wells.A
-    const along = [b[0] - a[0], b[1] - a[1]]
-    const L = Math.hypot(...along)
-    const ux = along[0] / L, uz = along[1] / L
-    for (const [row, rot] of [[2.9, 0], [6.8, Math.PI]]) {
-      for (let s = 1.6; s < L - 1.4; s += 2.6) {
-        const x = a[0] + ux * s - uz * row
-        const z = a[1] + uz * s + ux * row
-        if (!ringPip(wells.A, x, z)) continue
-        if ((s * 13.7 + row) % 1 < 0.85) groundCars.push([x, wellFloor.A, z, Math.atan2(-uz, ux) + rot])
-        bayLines.push([x + ux * 1.3, z + uz * 1.3, Math.atan2(-uz, ux)])
-      }
-    }
-    void c
-    void d
-  }
 
   // ── terenul din jurul podiumului: asfalt (alei, parcarea de la parter) și taluzurile de gazon
   const ground = new Buf()
@@ -918,30 +894,6 @@ export function buildPrecinct(root, { lowSpec = false } = {}) {
     group.add(lp)
   }
   group.add(carMeshes(groundCars, { seed: 17, shadows: !lowSpec }))
-
-  // ── lifturile pentru persoanele cu dizabilități (turn de sticlă lângă podium)
-  for (const L of LIFTS) {
-    const g = new THREE.Group()
-    const h = DECK_Y + 3.2
-    const frame = []
-    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) frame.push(new THREE.BoxGeometry(0.12, h, 0.12).translate(sx * 1.25, h / 2, sz * 1.25).toNonIndexed())
-    for (const y of [0.1, DECK_Y, h - 0.1]) {
-      frame.push(new THREE.BoxGeometry(2.62, 0.14, 0.12).translate(0, y, 1.25).toNonIndexed(), new THREE.BoxGeometry(2.62, 0.14, 0.12).translate(0, y, -1.25).toNonIndexed())
-      frame.push(new THREE.BoxGeometry(0.12, 0.14, 2.62).translate(1.25, y, 0).toNonIndexed(), new THREE.BoxGeometry(0.12, 0.14, 2.62).translate(-1.25, y, 0).toNonIndexed())
-    }
-    g.add(new THREE.Mesh(mergeGeometries(frame), M.dark))
-    const box = new THREE.Mesh(new THREE.BoxGeometry(2.5, h - 0.2, 2.5).translate(0, h / 2, 0), M.glass)
-    g.add(box)
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.25, 2.9).translate(0, h + 0.1, 0), M.white)
-    roof.castShadow = true
-    g.add(roof)
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.3, 1.6).translate(0, 0.1 + 1.15, 0), new THREE.MeshStandardMaterial({ color: 0x9da4aa, metalness: 0.8, roughness: 0.3 }))
-    g.add(cab)
-    g.add(signBoard('♿  LIFT', '#1f5fbf', 1.3, 0.42).translateY(h - 0.6).translateZ(1.33))
-    g.position.set(L.x, 0, L.z)
-    g.rotation.y = Math.atan2(L.f.nx, L.f.nz)
-    group.add(g)
-  }
 
   // ── porțile cu turnichete (sub streașina fațadei, în fața ușilor vitrate) – numele ca pe bilete
   buildGates(group, M)

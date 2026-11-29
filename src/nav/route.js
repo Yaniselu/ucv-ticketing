@@ -1,5 +1,5 @@
 // Traseul spre loc: de la stația de autobuz, stația de taxi sau parcare, pe străzile reale
-// (OpenStreetMap), pe scările / esplanada / liftul podiumului, pe promenadă până la turnichetele
+// (OpenStreetMap), pe scările / esplanada / rampele esplanadei, pe promenadă până la turnichetele
 // potrivite locului, apoi prin interior la vomitor, pe culoarul dintre inele, pe scară până la rând
 // și de-a lungul rândului până la scaun.
 import { pointU, D1, D2, Y2, WALK_D, WALK_Y, G, wrap8, lenPerU, backRowsAt, ring1Y, ring1Kind } from '../data/layout.js'
@@ -90,7 +90,7 @@ export function createRouter({ data, layout }) {
     }
     return i
   }
-  // tip muchie: 0 mers, 1 scări, 2 lift, 3 esplanadă
+  // tip muchie: 0 mers, 1 scări, 2 lift, 3 esplanadă (în trepte), 4 rampă
   const link = (a, b, w, name = -1, type = 0) => {
     adj[a].push([b, w, name, type])
     adj[b].push([a, w, name, type])
@@ -154,6 +154,7 @@ export function createRouter({ data, layout }) {
     for (const s of access.stairs) addEntry(s.bottom, s.top, 'scările podiumului', 1)
     for (const l of access.lifts) addEntry(l.bottom, l.top, 'liftul podiumului', 2)
     for (const e of access.esplanade) addEntry(e.bottom, e.top, 'esplanada dinspre Bulevardul Ilie Balaci', 3)
+    for (const e of access.ramps || []) addEntry(e.bottom, e.top, 'rampa de pe latura esplanadei', 4)
   }
   const entryOf = new Map()
   for (const e of entries) {
@@ -304,7 +305,7 @@ export function createRouter({ data, layout }) {
       const t = angleOfPoint(seat.x, seat.z)
       add(...corridor(gate, t, b.floorY + 0.1))
       add([seat.x - 4, b.floorY + 0.1, seat.z], [seat.x, seat.y + 0.4, seat.z])
-      steps.push({ text: `În interior, urcă la nivelul ${b.level} al lojelor (liftul sau scara VIP) și intră în loja ${b.num}. Fotoliul ${seat.num} e pe rândul ${seat.row} din fața geamului.`, at: pts[pts.length - 1] })
+      steps.push({ text: `În interior, urcă pe scara VIP la nivelul ${b.level} al lojelor și intră în loja ${b.num}. Fotoliul ${seat.num} e pe rândul ${seat.row} din fața geamului.`, at: pts[pts.length - 1] })
       return { pts, steps }
     }
     if (seat.kind === 'wheelchair') {
