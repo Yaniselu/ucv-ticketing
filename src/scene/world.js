@@ -6,6 +6,8 @@ import { buildCity } from './city.js'
 import { buildSports } from './sports.js'
 import { buildBuildings as buildBuildings2 } from './buildings.js'
 import { paverSet } from './paving.js'
+import { landcoverMaterial } from './landcover.js'
+import { leafClusterTexture, needleTexture, barkTexture, deciduousCrown, deciduousWood, coniferCrown, foliageMaterial } from './trees.js'
 import { inPrecinct, precinctRings, precinctTrees } from './precinct.js'
 import { SHELL_PROFILE } from './structure.js'
 
@@ -255,35 +257,6 @@ function paintPolygon(layer, pts, color) {
 }
 
 // ─── Copaci: coroanele detectate pe imaginea satelit ─────────────────
-// coroana: 6 volume rotunjite, deformate cu zgomot (miezul) și un strat exterior puțin mai mare,
-// cu frunziș decupat (alphaTest), ca silueta să fie neregulată și să treacă lumina pe margini
-// lod 0: trei volume (copacii din jurul stadionului); lod 1: un volum (copacii depărtați)
-function crownGeometry(shell = 1, lod = 0) {
-  const parts = []
-  const blobs = lod === 0 ? [[0, 1.05, 0, 1.0], [0.52, 0.8, 0.22, 0.74], [-0.42, 1.3, -0.3, 0.72]] : [[0, 1.05, 0, 1.12]]
-  for (const [x, y, z, r] of blobs) {
-    const g = new THREE.IcosahedronGeometry(r * shell, 1)
-    const p = g.attributes.position
-    const v = new THREE.Vector3()
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i)
-      const n = 1 + 0.12 * Math.sin(v.x * 7.1 + v.y * 4.7 + x) * Math.cos(v.z * 6.3 - v.y * 3.1 + z) + 0.06 * Math.sin(v.x * 17 + v.z * 13)
-      v.multiplyScalar(n)
-      p.setXYZ(i, v.x + x, v.y * 0.92 + y, v.z + z)
-    }
-    // UV sferice pentru textura de frunziș
-    const uv = g.attributes.uv
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i).sub(new THREE.Vector3(x, y, z)).normalize()
-      uv.setXY(i, (Math.atan2(v.z, v.x) / (Math.PI * 2) + 0.5) * 3, Math.acos(v.y) / Math.PI * 2)
-    }
-    parts.push(g.toNonIndexed())
-  }
-  const m = mergeGeometries(parts)
-  m.computeVertexNormals()
-  return m
-}
-
 // Copacii, unul câte unul: pe imaginea satelit se găsesc coroanele (pixeli de frunziș), apoi
 // transformata distanță dă, pentru fiecare pixel, cât de departe e marginea coroanei; maximele
 // locale sunt centrele copacilor, iar valoarea lor e raza reală a coroanei. Coroanele lipite
@@ -422,30 +395,6 @@ function detectTrees(layer, data, { inner = 0, outer, maxTrees }) {
   return out
 }
 
-function leafTexture() {
-  // frunziș: pete de frunze deschise pe fond transparent, cu goluri
-  const c = document.createElement('canvas')
-  c.width = c.height = 512
-  const g = c.getContext('2d')
-  g.clearRect(0, 0, 512, 512)
-  let seed = 3
-  const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-  for (let k = 0; k < 5200; k++) {
-    const x = r() * 512
-    const y = r() * 512
-    const v = 120 + r() * 135
-    g.fillStyle = `rgb(${v},${v},${v})`
-    g.beginPath()
-    g.ellipse(x, y, 3 + r() * 6, 2 + r() * 3.5, r() * Math.PI, 0, Math.PI * 2)
-    g.fill()
-  }
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.anisotropy = 4
-  return t
-}
-
 // coroana văzută de departe: o imagine (lateral + de sus) pe trei plane încrucișate
 function treeSprite() {
   const c = document.createElement('canvas')
@@ -506,38 +455,16 @@ function spriteGeometry() {
   for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0)
   return g
 }
-// conifer (molid / tuia): trei conuri suprapuse
-function coniferGeometry() {
-  const parts = []
-  for (const [y, r, h] of [[0.2, 1.0, 1.3], [0.9, 0.78, 1.15], [1.55, 0.52, 1.0]]) parts.push(new THREE.ConeGeometry(r, h, 9, 1, true).translate(0, y + h / 2, 0).toNonIndexed())
-  const g = mergeGeometries(parts)
-  g.computeVertexNormals()
-  return g
-}
-
 function buildTrees(trees) {
   // Fiecare copac are poziția și raza coroanei măsurate pe imaginea satelit. Trei niveluri de detaliu,
-  // după distanța față de stadion: coroană din trei volume cu frunziș decupat (aproape), un volum
-  // (până la ~520 m), apoi trei plane încrucișate cu imaginea unei coroane (până la 1 km).
-  const leaf = leafTexture()
-  const coreMat = new THREE.MeshStandardMaterial({ color: 0xa8a8a8, roughness: 0.95 })
-  const shellMat = new THREE.MeshStandardMaterial({ map: leaf, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.85 })
-  const conMat = new THREE.MeshStandardMaterial({ map: leaf, color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide })
-  // întunecăm baza coroanei (umbra proprie), ca la copacii reali
-  for (const m of [coreMat, shellMat, conMat]) {
-    m.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCrownY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCrownY = position.y;')
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCrownY;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.7 + 0.42 * smoothstep(0.2, 1.9, vCrownY);')
-    }
-    m.customProgramCacheKey = () => 'crown-v3'
-  }
+  // după distanța față de stadion: copac cu ramuri și 110 mănunchiuri de frunze (aproape), 45 de
+  // mănunchiuri (până la ~430 m), apoi trei plane încrucișate cu imaginea unei coroane (până la 1 km).
   const spriteMat = new THREE.MeshStandardMaterial({ map: treeSprite(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 })
   const NEAR = 230
   const MID = 430
   let seed = 5
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
   const c = new THREE.Color()
-  const c2 = new THREE.Color()
   const hsl = {}
   const items = trees.map(([x, z, r, gg, b, lum, y0 = 0, R], k) => {
     c.setRGB(r / 255, gg / 255, b / 255, THREE.SRGBColorSpace)
@@ -555,45 +482,55 @@ function buildTrees(trees) {
   const m4 = new THREE.Matrix4()
   const q = new THREE.Quaternion()
   const up = new THREE.Vector3(0, 1, 0)
-  const trunkGeo = new THREE.CylinderGeometry(0.11, 0.24, 1, 5, 1, true).translate(0, 0.5, 0)
-  const trunkList = items.filter((t) => t.lod < 2)
-  const trunk = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: 0x5a4a3c, roughness: 1 }), trunkList.length)
+  const bark = new THREE.MeshStandardMaterial({ map: barkTexture(), roughness: 1 })
   const trunkH = (t) => (t.poplar ? t.crown * 1.4 : 1.2 + t.crown * 0.5)
-  trunkList.forEach((t, k) => {
-    const w = 0.6 + t.crown * 0.22
-    m4.compose(new THREE.Vector3(t.x, t.y0, t.z), q.identity(), new THREE.Vector3(w, trunkH(t) + 0.6, w))
-    trunk.setMatrixAt(k, m4)
-  })
-  trunk.computeBoundingSphere()
-  g.add(trunk)
-  // foioasele (volume rotunjite), pe niveluri
-  for (const lod of [0, 1]) {
-    const list = items.filter((t) => t.lod === lod && !t.conifer)
-    if (!list.length) continue
-    const meshes = lod === 0 ? [new THREE.InstancedMesh(crownGeometry(0.86, 0), coreMat, list.length), new THREE.InstancedMesh(crownGeometry(1.0, 0), shellMat, list.length)] : [new THREE.InstancedMesh(crownGeometry(1.0, 1), shellMat, list.length)]
-    list.forEach((t, k) => {
-      const sx = (t.crown / (lod === 0 ? 1.25 : 1.12)) * (t.poplar ? 0.55 : 1)
-      const sy = t.poplar ? sx * 2.8 : sx * (0.82 + ((t.k * 0.37) % 0.3))
-      m4.compose(new THREE.Vector3(t.x, t.y0 + trunkH(t) - 0.25 * sy, t.z), q.setFromAxisAngle(up, t.rot), new THREE.Vector3(sx, sy * 0.8, sx))
-      c2.copy(t.col).multiplyScalar(0.62)
-      meshes.forEach((m, i) => {
-        m.setMatrixAt(k, m4)
-        m.setColorAt(k, i === 0 && lod === 0 ? c2 : t.col)
-      })
+  const crownH = (t) => (t.poplar ? t.crown * 2.2 : t.crown * (0.82 + ((t.k * 0.37) % 0.3)))
+  // trunchiurile cu ramuri (foioasele) și trunchiurile drepte (coniferele)
+  {
+    const dec = items.filter((t) => t.lod < 2 && !t.conifer)
+    const con = items.filter((t) => t.lod < 2 && t.conifer)
+    const wood = new THREE.InstancedMesh(deciduousWood(3), bark, dec.length)
+    dec.forEach((t, k) => {
+      const w = (0.6 + t.crown * 0.6) * (t.poplar ? 0.6 : 1)
+      m4.compose(new THREE.Vector3(t.x, t.y0, t.z), q.setFromAxisAngle(up, t.rot), new THREE.Vector3(w, trunkH(t) + crownH(t) * 0.6, w))
+      wood.setMatrixAt(k, m4)
     })
-    for (const m of meshes) {
+    const stem = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.12, 1, 6, 1, true).translate(0, 0.5, 0), bark, con.length)
+    con.forEach((t, k) => {
+      const w = 0.8 + t.crown * 0.5
+      m4.compose(new THREE.Vector3(t.x, t.y0, t.z), q.identity(), new THREE.Vector3(w, t.crown * 0.95 * 2.4 * 0.86, w))
+      stem.setMatrixAt(k, m4)
+    })
+    for (const m of [wood, stem]) {
       m.computeBoundingSphere()
       g.add(m)
     }
   }
-  // coniferele
-  {
-    const list = items.filter((t) => t.lod < 2 && t.conifer)
+  // foioasele: coroana din mănunchiuri de frunze (110 aproape, 45 mai departe)
+  const leafMat = foliageMaterial(leafClusterTexture())
+  for (const lod of [0, 1]) {
+    const list = items.filter((t) => t.lod === lod && !t.conifer)
+    if (!list.length) continue
+    const m = new THREE.InstancedMesh(deciduousCrown(lod === 0 ? 110 : 45, 11 + lod), leafMat, list.length)
+    list.forEach((t, k) => {
+      const R = t.crown * (t.poplar ? 0.55 : 0.98)
+      const H = crownH(t) * (t.poplar ? 1 : 0.98)
+      m4.compose(new THREE.Vector3(t.x, t.y0 + trunkH(t) + H * 0.6, t.z), q.setFromAxisAngle(up, t.rot), new THREE.Vector3(R, H, R))
+      m.setMatrixAt(k, m4)
+      m.setColorAt(k, t.col)
+    })
+    m.computeBoundingSphere()
+    g.add(m)
+  }
+  // coniferele: etaje de ramuri cu ace (13 × 10 aproape, 8 × 7 mai departe)
+  const needleMat = foliageMaterial(needleTexture(), { alphaTest: 0.4 })
+  for (const lod of [0, 1]) {
+    const list = items.filter((t) => t.lod === lod && t.conifer)
     if (list.length) {
-      const m = new THREE.InstancedMesh(coniferGeometry(), conMat, list.length)
+      const m = new THREE.InstancedMesh(coniferCrown(7, lod === 0 ? {} : { tiers: 8, cards: 7 }), needleMat, list.length)
       list.forEach((t, k) => {
         const s = t.crown * 0.95
-        m4.compose(new THREE.Vector3(t.x, t.y0 + 0.4, t.z), q.setFromAxisAngle(up, t.rot), new THREE.Vector3(s, s * 1.9, s))
+        m4.compose(new THREE.Vector3(t.x, t.y0 + 0.2, t.z), q.setFromAxisAngle(up, t.rot), new THREE.Vector3(s, s * 2.4, s))
         m.setMatrixAt(k, m4)
         m.setColorAt(k, t.col)
       })
@@ -705,6 +642,9 @@ export async function buildWorld(scene, { lowSpec = false, onProgress } = {}) {
   // deci nivelul 18 (≈ 0,4 m/pixel) este cel mai detaliat disponibil.
   const close = null
   const nearR = lowSpec ? 330 : 480
+  // aproape de stadion solul e din materiale reale (iarbă, pavaj, asfalt...), după imaginea satelit
+  near.mesh.material = landcoverMaterial(near.tex, { lowSpec, r0: nearR - 100, r1: nearR - 30 })
+  near.mesh.receiveShadow = true
   const midR = lowSpec ? 1100 : 1500
   near.covers = (x, z) => Math.abs(x) < nearR - 20 && Math.abs(z) < nearR - 20
   mid.covers = (x, z) => Math.abs(x) < midR && Math.abs(z) < midR

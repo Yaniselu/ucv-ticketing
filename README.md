@@ -94,7 +94,7 @@ Modelată după planurile și fotografiile arhitecților (DICO & ȚIGĂNAȘ) și
 - **Spațiile verzi** urbane au gazonul ridicat și bordură de granit.
 - **Parcările:**
   - locurile sunt trasate de-a lungul culoarelor din OSM, cu borduri pe contur;
-  - mașinile au profil real (hatchback sau sedan), roți, geamuri, faruri și stopuri.
+  - mașinile au profil real (hatchback sau sedan), habitaclu vitrat mai îngust decât caroseria, plafon, roți, faruri și stopuri.
 - **Sala Polivalentă:** acoperiș plat cu atic, luminatoare și agregate, ca în imaginea satelit. Are placaj metalic, perete-cortină spre bulevard, copertină și numele sălii.
 
 ## Performanță
@@ -218,9 +218,9 @@ Fără `DATABASE_URL`, site-ul funcționează doar ca hartă: se pot explora loc
 
 ## Împrejurimi reale, 1:1
 
-- **Solul** este imaginea satelit reală (Esri World Imagery), încărcată în browser pe trei niveluri de detaliu: aproximativ 0,4 m/pixel lângă stadion, apoi tot mai puțin detaliat spre marginea orașului.
+- **Solul** din jurul stadionului (≈ 400 m) e din materiale reale, nu din fotografie: imaginea satelit Esri (≈ 0,4 m/pixel) spune doar ce e în fiecare punct (iarbă verde, iarbă uscată / pământ, tartan, pavaj sau asfalt). Se desenează textura materialului la scară reală, cu relief și lumina scenei, iar din fotografie rămâne doar o nuanță discretă, fără umbrele pictate și fără neclaritate (`src/scene/landcover.js`). Mai departe, solul e imaginea satelit, tot mai puțin detaliată spre marginea orașului.
 - **Clădirile și străzile** vin din OpenStreetMap (`public/data/craiova.json`, generat de `npm run osm`): 6.024 de clădiri pe o rază de 1 km, extrudate după contur și numărul de etaje (Sala Polivalentă, Malmo Office Tower, blocurile A0–A4 etc.). Acoperișurile sunt texturate cu imaginea satelit, iar numele străzilor apar în vederea de ansamblu.
-- **Copacii** sunt detectați automat din imaginea satelit (coroanele verzi), deci stau unde sunt și în realitate.
+- **Copacii** sunt detectați automat din imaginea satelit (coroanele verzi), deci stau unde sunt și în realitate. De aproape sunt modelați ca arborii reali: foioasele au trunchi cu ramuri și coroana din 110 mănunchiuri de frunze decupate, coniferele au 13 etaje de ramuri cu ace; departe sunt plane cu imaginea unei coroane.
 - **Tribunele** sunt reconstituite după fotografiile din interior: inelul de jos are 16 rânduri peste tot, iar cel de sus are de la 38 de rânduri la mijlocul laturilor până la 16 în colțuri. Marginea de sus urcă și coboară în trepte, cu pereți albi în spate, vomitoare la jumătatea inelului, balustradă de sticlă pe culoar, grindă inelară cu stâlpi și cupolă din arce de oțel.
 - **Fațada:** placajul alb e doar deasupra „valului”. Dedesubt se văd structura albă în X, lamelele de aluminiu și clădirea vitrată de pe mai multe niveluri.
 - **Detalii verificate pe fotografiile stadionului nou:**
@@ -283,7 +283,7 @@ Gazonul are fire 3D: 20 de straturi între sol și vârful firelor (3 cm, cât g
 | Amprenta stadionului | 206,6 × 229,8 m (carcasa: 206 × 230 m la 19 m înălțime) | OpenStreetMap (way 239542656) |
 | Înălțimea | 50,14 m până în vârful acoperișului | stadiumdb.com |
 | Orientarea | axa lungă a terenului rotită cu 12,4° spre vest față de nord | OpenStreetMap |
-| Inelul de jos | 22 de rânduri pe tribune, 15 pe peluze; rând de 0,80 m. Pe tribune primul rând e la 2,5 m deasupra terenului, cu 0,40 m / rând. Pe peluze primul rând e la 3,5 m, cu 0,52 m / rând, deci peretele din fața peluzelor e mai înalt | harta locurilor (Entertix), secțiunea lungă a stadionului |
+| Inelul de jos | 22 de rânduri pe tribune, 15 pe peluze; rând de 0,80 m; primul rând la 2,5 m deasupra terenului, 0,40 m / rând pe tribune și 0,59 m pe peluze. Pe peluze, peretele din față urcă la 3,5 m (parapet plin peste primul rând), deci de pe margine până pe teren e mai mult decât la tribune | harta locurilor (Entertix), secțiunea lungă a stadionului |
 | Culoarul dintre inele | la +11,3 m; 2,6 m lățime pe tribune, mai lat pe peluze | geometria hărții |
 | Inelul de sus | până la 33 de rânduri; rând de 0,75 m; 0,52 m / rând | harta locurilor (Entertix) |
 | Locurile | pas de 0,45 m pe tribune, 0,42 m pe peluze, 0,44 m în colțuri; culoare de 0,6–0,9 m | harta locurilor (Entertix) |

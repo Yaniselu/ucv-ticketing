@@ -154,7 +154,13 @@ export function buildStructure(root, layout, mats, { lowSpec = false } = {}) {
   }
   for (const c of [1, 3, 5, 7]) {
     const { rows, Y, wd } = RAKE[SEG[c]]
-    segBand(walls, c, 0, 0, 0, Y(0))
+    if (SEG[c] === 'P') {
+      // peluzele: peretele din față e mai înalt decât primul rând (parapet plin, 20 cm grosime)
+      const F = G.ring1.frontP
+      segBand(walls, c, 0, 0, 0, F)
+      segBand(walls, c, 0, F, 0.2, F)
+      segBand(walls, c, 0.2, F, 0.2, Y(0))
+    } else segBand(walls, c, 0, 0, 0, Y(0))
     for (let i = 0; i < rows; i++) {
       if (i > 0) segBand(steps, c, D1(i), Y(i - 1), D1(i), Y(i))
       segBand(steps, c, D1(i), Y(i), D1(i + 1), Y(i))

@@ -6,38 +6,49 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export const CAR_COLORS = ['#f2f2f2', '#e8e8e8', '#1c1c1e', '#2a2d33', '#8d9196', '#b8bcc1', '#6f747a', '#1f3b6e', '#7a1f1f', '#3b4a3a', '#c9c3b5', '#24425f', '#9a9fa5', '#5c1a1a', '#d8d4c8']
 
-// profilul lateral (x = lungimea, y = înălțimea), două variante: hatchback și sedan / break
-const PROFILES = [
-  [[-2.1, 0.34], [-2.16, 0.62], [-2.12, 0.92], [-1.96, 1.02], [-1.72, 1.4], [-1.45, 1.47], [0.12, 1.47], [0.42, 1.42], [1.02, 1.02], [1.86, 0.9], [2.1, 0.78], [2.16, 0.52], [2.08, 0.34]],
-  [[-2.32, 0.36], [-2.38, 0.66], [-2.3, 0.94], [-1.82, 1.0], [-1.38, 1.4], [-1.05, 1.46], [0.32, 1.46], [0.64, 1.4], [1.22, 1.0], [2.08, 0.88], [2.34, 0.76], [2.4, 0.52], [2.3, 0.36]],
+// profilul lateral al caroseriei până la linia geamurilor (x = lungimea, y = înălțimea):
+// hatchback și sedan / break
+const LOWER = [
+  [[-2.1, 0.34], [-2.16, 0.62], [-2.12, 0.92], [-1.98, 1.03], [1.04, 1.03], [1.86, 0.9], [2.1, 0.78], [2.16, 0.52], [2.08, 0.34]],
+  [[-2.32, 0.36], [-2.38, 0.66], [-2.3, 0.94], [-1.84, 1.01], [1.24, 1.01], [2.08, 0.88], [2.34, 0.76], [2.4, 0.52], [2.3, 0.36]],
 ]
-// geamurile: partea de sus a profilului, puțin mai jos de plafon
-const GLASS = [
-  [[-1.86, 1.03], [-1.66, 1.37], [-1.43, 1.43], [0.1, 1.43], [0.38, 1.38], [0.98, 1.03]],
-  [[-1.76, 1.01], [-1.36, 1.37], [-1.05, 1.43], [0.3, 1.43], [0.6, 1.37], [1.18, 1.01]],
+// habitaclul (geamurile), deasupra liniei geamurilor; se îngustează spre plafon
+const CABIN = [
+  [[-1.96, 1.02], [-1.72, 1.4], [-1.46, 1.46], [0.12, 1.46], [0.42, 1.41], [1.02, 1.02]],
+  [[-1.8, 1.0], [-1.38, 1.39], [-1.06, 1.45], [0.32, 1.45], [0.64, 1.39], [1.22, 1.0]],
 ]
 const WIDTH = 1.78
 
+function extrude(pts, width, bevel) {
+  const sh = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))
+  const g = new THREE.ExtrudeGeometry(sh, bevel
+    ? { depth: width, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.05, bevelSegments: 2, curveSegments: 1 }
+    : { depth: width, bevelEnabled: false })
+  g.translate(0, 0, -width / 2)
+  return g
+}
+// îngustează spre plafon (pavilionul e mai îngust decât caroseria)
+function taper(g, y0, k) {
+  const p = g.attributes.position
+  for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) * (1 - Math.max(0, p.getY(i) - y0) * k))
+  return g
+}
+
 function bodyGeometry(v) {
-  const sh = new THREE.Shape(PROFILES[v].map(([x, y]) => new THREE.Vector2(x, y)))
-  const g = new THREE.ExtrudeGeometry(sh, { depth: WIDTH - 0.16, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.06, bevelSegments: 1, curveSegments: 1 })
-  g.translate(0, 0, -(WIDTH - 0.16) / 2)
+  const lower = extrude(LOWER[v], WIDTH - 0.14, true)
+  // plafonul, în culoarea caroseriei: banda de sus a habitaclului, puțin mai lată decât geamurile
+  const top = CABIN[v].filter(([, y]) => y > 1.3)
+  const roofPts = [...top, ...top.slice().reverse().map(([x, y]) => [x, y - 0.06])]
+  const roof = taper(extrude(roofPts, WIDTH - 0.26, false), 1.02, 0.42)
+  const parts = [lower, roof].map((g) => (g.index ? g.toNonIndexed() : g))
+  const g = mergeGeometries(parts.map((x) => { x.deleteAttribute('uv'); return x }))
   g.rotateY(-Math.PI / 2) // lungimea pe axa z (fața spre +z)
-  return g.index ? g.toNonIndexed() : g
+  g.computeVertexNormals()
+  return g
 }
 
 function glassGeometry(v) {
-  const pts = GLASS[v]
-  const sh = new THREE.Shape([...pts.map(([x, y]) => new THREE.Vector2(x, y))])
-  const g = new THREE.ExtrudeGeometry(sh, { depth: WIDTH - 0.12, bevelEnabled: false })
-  g.translate(0, 0, -(WIDTH - 0.12) / 2)
-  // geamurile laterale se îngustează spre plafon (pavilionul e mai îngust decât caroseria)
-  const p = g.attributes.position
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i)
-    const k = 1 - Math.max(0, y - 1.03) * 0.28
-    p.setZ(i, p.getZ(i) * k)
-  }
+  const g = taper(extrude(CABIN[v], WIDTH - 0.3, false), 1.02, 0.42)
   g.rotateY(-Math.PI / 2)
   g.computeVertexNormals()
   return g.index ? g.toNonIndexed() : g
