@@ -12,7 +12,7 @@ import {
 } from '../data/layout.js'
 import { Quads, strip, ellipseBand, ellipseRing, beam, ellipseCurve } from './geom.js'
 import * as TX from './textures.js'
-import { buildPrecinct, DECK_Y } from './precinct.js'
+import { buildPrecinct, DECK_Y, gatePoints } from './precinct.js'
 import { EVENT } from '../data/stadium-data.js'
 
 export const SHELL_TOP = 50.14 // înălțimea maximă (stadiumdb.com)
@@ -33,6 +33,21 @@ const PLINTH_Y = DECK_Y // soclul = parterul de sub podium; fațada vitrată por
 
 // valul de la marginea placajului (u ∈ [0,1) în jurul stadionului)
 export const waveEdge = (u) => 24 + 7 * Math.sin(Math.PI * 4 * u + 0.3) + 3.5 * Math.sin(Math.PI * 10 * u + 1.1) + 1.6 * Math.sin(Math.PI * 22 * u)
+
+// interiorul fațadei (linia până la care se vede, în umbră, spatele gradenelor): 1,6 m în spatele
+// peretelui porților; nimic din bol nu trece de ea
+const FI = { ax: CONCOURSE.ax - 1.6, az: CONCOURSE.az - 1.6 }
+function fiOffsetU(u) {
+  let lo = 0
+  let hi = 90
+  for (let k = 0; k < 24; k++) {
+    const m = (lo + hi) / 2
+    const q = pointU(u, m)
+    if ((q.x / FI.ax) ** 2 + (q.z / FI.az) ** 2 > 1) hi = m
+    else lo = m
+  }
+  return lo
+}
 
 // distanța de la marginea gradenelor până la elipsa din spatele tribunelor
 function backOffsetU(u) {
@@ -254,7 +269,7 @@ export function buildStructure(root, layout, mats, { lowSpec = false } = {}) {
     const n = backRowsAt(um)
     const E = D2(n)
     const ya = Y2(n - 1)
-    const Eb = Math.max(E + 2.2, backOffsetU(um) + 2.2)
+    const Eb = Math.min(Math.max(E + 2.2, backOffsetU(um) + 2.2), fiOffsetU(um) - 0.15)
     if (!blockedAt(um, 0) && !vomAt(um, 0)) walls.quad(PU(a, D2(0), WALK_Y), PU(a, D2(0), Y2(0)), PU(b, D2(0), Y2(0)), PU(b, D2(0), WALK_Y))
     for (let j = 0; j < n; j++) {
       if (blockedAt(um, j)) continue
@@ -682,10 +697,10 @@ export function buildStructure(root, layout, mats, { lowSpec = false } = {}) {
   out.shellInMat = shellInMat
   // lamelele de aluminiu de sub val
   const louverGeo = []
-  for (let k = 0; k < 9; k++) {
-    const top = (u) => waveEdge(u) - 0.6 - k * 1.05
-    const bot = (u) => top(u) - 0.62
-    louverGeo.push(shellBand(look, 320, 1, (u) => Math.max(PLINTH_Y + 1, bot(u)), (u) => Math.max(PLINTH_Y + 1.02, top(u)), -0.15))
+  for (let k = 0; k < 18; k++) {
+    const top = (u) => waveEdge(u) - 0.45 - k * 0.55
+    const bot = (u) => top(u) - 0.3
+    louverGeo.push(shellBand(look, 320, 1, (u) => Math.max(DECK_Y + 4.8, bot(u)), (u) => Math.max(DECK_Y + 4.82, top(u)), -0.15))
   }
   const louvers = new THREE.Mesh(mergeGeometries(louverGeo), new THREE.MeshStandardMaterial({ color: 0xf3f5f7, roughness: 0.45, metalness: 0.3, side: THREE.DoubleSide }))
   louvers.castShadow = true
@@ -697,49 +712,150 @@ export function buildStructure(root, layout, mats, { lowSpec = false } = {}) {
   const uvA = plinthQ.attributes.uv
   for (let i = 0; i < uvA.count; i++) uvA.setY(i, (plinthQ.attributes.position.getY(i) / PLINTH_Y) * 0.999)
   root.add(new THREE.Mesh(plinthQ, new THREE.MeshStandardMaterial({ map: plTex, roughness: 0.9 })))
-  // clădirea vitrată (concourse) din spatele structurii
-  const glazTex = TX.glazingTexture()
-  glazTex.repeat.set(150, (RING_TOP - PLINTH_Y) / 4.2)
-  const cq = new Quads()
-  ellipseBand(cq, CONCOURSE.ax, CONCOURSE.az, PLINTH_Y, RING_TOP + 0.2, 200)
-  const cg = cq.geometry()
+  // ─── Baza fațadei, ca în fotografiile exterioare (Street View, 2021–2024) ───
+  // Pe podium: peretele de beton gri deschis al porților, cu deschiderile turnichetelor (adânci de
+  // 1,8 m) și plăcuțele deasupra; peste el, balconul culoarului (placă + balustradă de oțel). Mai sus
+  // fațada e deschisă: în umbră se văd spatele gradenelor și stâlpii în V care urcă spre carcasă.
+  const WALL_TOP = DECK_Y + 4.2
+  const OPEN_H = 2.9
+  const BAL_Y = WALL_TOP + 0.55
+  const INSET = 1.8
+  const gates = gatePoints()
+  const speed = (t) => Math.hypot(CONCOURSE.ax * Math.sin(t), CONCOURSE.az * Math.cos(t))
+  const openings = gates.map((gt) => ({ t: gt.t, h: Math.max(1.8, ((gt.n || 1) * 0.95) / 2 + 0.75) / speed(gt.t) }))
+  const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b))
+  const openAt = (t) => openings.find((o) => Math.abs(angDiff(t, o.t)) < o.h)
+  const E = (ax, az, t, y) => [ax * Math.cos(t), y, az * Math.sin(t)]
+  const wallQ = new Quads()
+  const wallUV = []
+  const recessQ = new Quads()
+  const floorQ = new Quads()
+  const addWall = (t0, t1, y0, y1, s0, s1) => {
+    wallQ.quad(E(CONCOURSE.ax, CONCOURSE.az, t0, y0), E(CONCOURSE.ax, CONCOURSE.az, t0, y1), E(CONCOURSE.ax, CONCOURSE.az, t1, y1), E(CONCOURSE.ax, CONCOURSE.az, t1, y0))
+    const v0 = (y0 - DECK_Y) / 2.1, v1 = (y1 - DECK_Y) / 2.1
+    wallUV.push(s0, v0, s0, v1, s1, v1, s0, v0, s1, v1, s1, v0)
+  }
   {
-    const p = cg.attributes.position
-    const uvs = []
-    for (let i = 0; i < p.count; i++) {
-      const a = Math.atan2(p.getZ(i) / CONCOURSE.az, p.getX(i) / CONCOURSE.ax)
-      uvs.push(((a / (Math.PI * 2) + 1) % 1), (p.getY(i) - PLINTH_Y) / (RING_TOP - PLINTH_Y))
+    const N = 2880
+    let s = 0
+    const ia = CONCOURSE.ax - INSET
+    const iz = CONCOURSE.az - INSET
+    for (let k = 0; k < N; k++) {
+      const t0 = (k / N) * Math.PI * 2
+      const t1 = ((k + 1) / N) * Math.PI * 2
+      const L = speed((t0 + t1) / 2) * (t1 - t0)
+      const s0 = s / 4, s1 = (s + L) / 4
+      s += L
+      const op = openAt((t0 + t1) / 2)
+      if (!op) {
+        addWall(t0, t1, DECK_Y, WALL_TOP, s0, s1)
+        continue
+      }
+      // deschiderea: buiandrug deasupra, nișa întunecată în spate (cu tavan și pardoseală)
+      addWall(t0, t1, DECK_Y + OPEN_H, WALL_TOP, s0, s1)
+      recessQ.quad(E(ia, iz, t0, DECK_Y), E(ia, iz, t0, DECK_Y + OPEN_H), E(ia, iz, t1, DECK_Y + OPEN_H), E(ia, iz, t1, DECK_Y))
+      recessQ.quad(E(ia, iz, t0, DECK_Y + OPEN_H), E(CONCOURSE.ax, CONCOURSE.az, t0, DECK_Y + OPEN_H), E(CONCOURSE.ax, CONCOURSE.az, t1, DECK_Y + OPEN_H), E(ia, iz, t1, DECK_Y + OPEN_H))
+      floorQ.quad(E(ia, iz, t0, DECK_Y + 0.01), E(CONCOURSE.ax, CONCOURSE.az, t0, DECK_Y + 0.01), E(CONCOURSE.ax, CONCOURSE.az, t1, DECK_Y + 0.01), E(ia, iz, t1, DECK_Y + 0.01))
+      // pereții laterali ai nișei
+      for (const [edge, inside] of [[t0, !openAt(t0 - 1e-4)], [t1, !openAt(t1 + 1e-4)]]) {
+        if (!inside) continue
+        recessQ.quad(E(ia, iz, edge, DECK_Y), E(CONCOURSE.ax, CONCOURSE.az, edge, DECK_Y), E(CONCOURSE.ax, CONCOURSE.az, edge, DECK_Y + OPEN_H), E(ia, iz, edge, DECK_Y + OPEN_H))
+      }
     }
-    // corecție pentru cusătura de la 360°
+  }
+  const wallGeo = wallQ.geometry()
+  wallGeo.setAttribute('uv', new THREE.Float32BufferAttribute(wallUV, 2))
+  const gateWall = new THREE.Mesh(wallGeo, new THREE.MeshStandardMaterial({ map: TX.gateWallTexture(), roughness: 0.88, side: THREE.DoubleSide }))
+  gateWall.castShadow = true
+  gateWall.receiveShadow = true
+  root.add(gateWall)
+  root.add(new THREE.Mesh(recessQ.geometry(), new THREE.MeshStandardMaterial({ color: 0x23272b, roughness: 0.9, side: THREE.DoubleSide })))
+  root.add(new THREE.Mesh(floorQ.geometry(), new THREE.MeshStandardMaterial({ color: 0x8e9294, roughness: 0.95 })))
+  // balconul culoarului: placa (în consolă 0,35 m), fața ei și balustrada de oțel
+  {
+    const q = new Quads()
+    const ax0 = FI.ax, az0 = FI.az
+    const ax1 = CONCOURSE.ax + 0.35, az1 = CONCOURSE.az + 0.35
+    ellipseRing(q, ax0, az0, ax1, az1, BAL_Y, 360)
+    ellipseBand(q, ax1, az1, WALL_TOP, BAL_Y, 360)
+    ellipseRing(q, CONCOURSE.ax, CONCOURSE.az, ax1, az1, WALL_TOP, 360)
+    const slab = new THREE.Mesh(q.geometry(), new THREE.MeshStandardMaterial({ color: 0xc3c7ca, roughness: 0.85, side: THREE.DoubleSide }))
+    slab.castShadow = true
+    slab.receiveShadow = true
+    root.add(slab)
+    const rail = []
+    const per = 2 * Math.PI * Math.sqrt((ax1 * ax1 + az1 * az1) / 2)
+    const n = Math.round(per / 1.6)
+    for (let k = 0; k < n; k++) {
+      const t = (k / n) * Math.PI * 2
+      rail.push(beam(E(ax1 - 0.1, az1 - 0.1, t, BAL_Y), E(ax1 - 0.1, az1 - 0.1, t, BAL_Y + 1.1), 0.03, 4))
+    }
+    for (const y of [BAL_Y + 1.1, BAL_Y + 0.55]) rail.push(new THREE.TubeGeometry(ellipseCurve(ax1 - 0.1, az1 - 0.1, y), 512, y > BAL_Y + 1 ? 0.035 : 0.018, 5, true).toNonIndexed())
+    root.add(new THREE.Mesh(mergeGeometries(rail), new THREE.MeshStandardMaterial({ color: 0x9aa1a7, metalness: 0.7, roughness: 0.35 })))
+  }
+  // interiorul în umbră, în spatele culoarului: spatele gradenelor de sus, până la grinda inelară
+  {
+    const ia = FI.ax, iz = FI.az
+    const q = new Quads()
+    ellipseBand(q, ia, iz, BAL_Y, RING_TOP + 0.2, 360)
+    const g = q.geometry()
+    const p = g.attributes.position
+    const uvs = []
+    const per = 2 * Math.PI * Math.sqrt((ia * ia + iz * iz) / 2)
+    for (let i = 0; i < p.count; i++) {
+      const a = Math.atan2(p.getZ(i) / iz, p.getX(i) / ia)
+      uvs.push((((a / (Math.PI * 2)) + 1) % 1) * (per / 16), (p.getY(i) - BAL_Y) / (RING_TOP + 0.2 - BAL_Y))
+    }
     for (let i = 0; i < p.count; i += 6) {
       const us = [0, 1, 2, 3, 4, 5].map((k) => uvs[(i + k) * 2])
-      if (Math.max(...us) - Math.min(...us) > 0.5) for (let k = 0; k < 6; k++) if (uvs[(i + k) * 2] < 0.5) uvs[(i + k) * 2] += 1
+      if (Math.max(...us) - Math.min(...us) > per / 32) for (let k = 0; k < 6; k++) if (uvs[(i + k) * 2] < per / 32) uvs[(i + k) * 2] += per / 16
     }
-    cg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+    // la Tribuna 1 (vest, în dreptul blocului de loje) e clădirea cu ferestre; în rest, interiorul în umbră
+    const pos = g.attributes.position
+    const isT1 = (i) => {
+      const x = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3
+      const z = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3
+      return x < 0 && Math.abs(Math.atan2(z / iz, -x / ia)) < 0.52
+    }
+    const split = (want) => {
+      const idx = []
+      for (let i = 0; i < pos.count; i += 3) if (isT1(i) === want) idx.push(i, i + 1, i + 2)
+      const out = new THREE.BufferGeometry()
+      for (const name of ['position', 'normal', 'uv']) {
+        const src = g.attributes[name]
+        const arr = new Float32Array(idx.length * src.itemSize)
+        idx.forEach((v, k) => { for (let c = 0; c < src.itemSize; c++) arr[k * src.itemSize + c] = src.array[v * src.itemSize + c] })
+        out.setAttribute(name, new THREE.Float32BufferAttribute(arr, src.itemSize))
+      }
+      return out
+    }
+    root.add(new THREE.Mesh(split(false), new THREE.MeshStandardMaterial({ map: TX.openInteriorTexture(), roughness: 0.95, side: THREE.DoubleSide })))
+    root.add(new THREE.Mesh(split(true), new THREE.MeshStandardMaterial({ map: TX.t1BuildingTexture(), roughness: 0.6, metalness: 0.1, side: THREE.DoubleSide })))
   }
-  root.add(new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ map: glazTex, roughness: 0.25, metalness: 0.35, side: THREE.DoubleSide })))
-  // structura albă în X
+  // stâlpii de oțel în V: pornesc de pe balcon și urcă, înclinați spre exterior, până sub carcasă;
+  // între ei, două inele orizontale (în fotografii formează triunghiuri)
   const trussGeo = []
   const K = lowSpec ? 48 : 64
   const TOPY = 37
-  const at = (k, y) => {
+  const [tax, taz] = look(TOPY)
+  const axAt = (f) => [CONCOURSE.ax + 0.2 + (tax - 1.0 - CONCOURSE.ax - 0.2) * f, CONCOURSE.az + 0.2 + (taz - 1.0 - CONCOURSE.az - 0.2) * f]
+  const at = (k, f) => {
     const t = (k / K) * Math.PI * 2
-    const [ax, az] = look(y)
-    return [(ax - 1.0) * Math.cos(t), y, (az - 1.0) * Math.sin(t)]
+    const [ax, az] = axAt(f)
+    return [ax * Math.cos(t), BAL_Y + (TOPY - BAL_Y) * f, az * Math.sin(t)]
   }
-  // ca în fotografii: stâlpi verticali care se ramifică în V spre carcasă, cu X între ei jos
-  const MIDY = 13
   for (let k = 0; k < K; k++) {
-    trussGeo.push(beam(at(k, DECK_Y), at(k, MIDY), 0.5, 8))
-    trussGeo.push(beam(at(k, MIDY), at(k - 0.5, TOPY), 0.38))
-    trussGeo.push(beam(at(k, MIDY), at(k + 0.5, TOPY), 0.38))
-    trussGeo.push(beam(at(k, PLINTH_Y), at(k + 1, MIDY), 0.22))
-    trussGeo.push(beam(at(k + 1, PLINTH_Y), at(k, MIDY), 0.22))
+    trussGeo.push(beam(at(k, 0), at(k - 0.5, 1), 0.36, 8))
+    trussGeo.push(beam(at(k, 0), at(k + 0.5, 1), 0.36, 8))
+    // diagonalele secundare dintre inele
+    trussGeo.push(beam(at(k, 0.38), at(k + 0.5, 0.7), 0.16))
+    trussGeo.push(beam(at(k + 0.5, 0.38), at(k + 1, 0.7), 0.16))
+    trussGeo.push(new THREE.BoxGeometry(0.9, 0.5, 0.9).translate(at(k, 0)[0], BAL_Y + 0.25, at(k, 0)[2]).toNonIndexed())
   }
-  // inelele orizontale doar sus (la podium nu e nicio grindă: spre porți se trece liber printre stâlpi)
-  for (const y of [MIDY, 24]) {
-    const [ax, az] = look(y)
-    trussGeo.push(new THREE.TubeGeometry(ellipseCurve(ax - 1.0, az - 1.0, y), 256, 0.3, 5, true).toNonIndexed())
+  for (const f of [0.38, 0.7, 1]) {
+    const [ax, az] = axAt(f)
+    trussGeo.push(new THREE.TubeGeometry(ellipseCurve(ax, az, BAL_Y + (TOPY - BAL_Y) * f), 256, f === 1 ? 0.4 : 0.22, 5, true).toNonIndexed())
   }
   const truss = new THREE.Mesh(mergeGeometries(trussGeo), new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.4, metalness: 0.3 }))
   truss.castShadow = true

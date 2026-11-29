@@ -2,7 +2,7 @@
 
 Prototip de ticketing cu harta 3D a stadionului din Craiova, în stilul celor folosite de cluburile din LaLiga:
 
-1. **Stadionul** din exterior: carcasa „ou” inspirată de Brâncuși, cu structura albă în X și acoperișul translucid. Treci cu mouse-ul peste o tribună ca să vezi prețul și locurile libere.
+1. **Stadionul** din exterior: carcasa „ou” inspirată de Brâncuși, cu stâlpii în V de sub „val” și acoperișul translucid. Treci cu mouse-ul peste o tribună ca să vezi prețul și locurile libere.
 2. **Tribuna**: camera zboară la tribuna aleasă, sectoarele sunt numerotate, iar **locurile libere sunt verzi**.
 3. **Sectorul**: zoom până la scaune. Alegi un loc (sau „Alege automat cele mai bune locuri”) și primești biletul cu rândul, locul, poarta și **„Vederea ta”**, randată din scaunul ales.
 4. **Vederea din loc**: camera se pune la nivelul ochilor din scaun. Tragi cu mouse-ul ca să privești în jur.
@@ -58,19 +58,25 @@ Prototip de ticketing cu harta 3D a stadionului din Craiova, în stilul celor fo
 
 ## Incinta stadionului 1:1
 Modelată după planurile și fotografiile arhitecților (DICO & ȚIGĂNAȘ) și după OpenStreetMap (`scripts/build-precinct.mjs` → `src/data/precinct.js`, `src/scene/precinct.js`).
-- **Podiumul** e un planșeu la +4,6 m, pe stâlpi, cu promenada de asfalt. Marginea urmează conturul clădirii din OSM.
+Detaliile exterioare sunt verificate pe fotografii Street View (2021–2024), din sud, vest, nord-vest și nord.
+- **Podiumul** e un planșeu la +4,6 m, cu promenada de asfalt și parapet plin de beton gri. Marginea urmează conturul clădirii din OSM.
 - **Parterul de sub podium:**
-  - spre Tribuna 2 și Peluza Nord are porți cu grilaj de oțel;
+  - pe tot ocolul, stâlpi albi rotunzi și, retras în spatele lor, parterul cu uși și vitrine (nu grilaje, nici taluzuri de gazon);
   - sub peluze sunt parcările, cu mașini, liniile locurilor și corpuri de iluminat în tavan;
   - în colțurile de sud, podiumul iese în consolă pe stâlpi în V, iar aleile auto intră sub el.
-- **Tribuna 1:** spre ea coboară taluzuri de gazon. Scara principală are 14 m lățime, cu podest și mâini curente.
+- **Fațada, de jos în sus:**
+  - pe podium, peretele de beton gri deschis al porților, cu deschiderile turnichetelor (nișe de 1,8 m) și plăcuța porții deasupra fiecăreia;
+  - balconul culoarului (placă în consolă și balustradă de oțel);
+  - deasupra, fațada e deschisă: în umbră se văd spatele gradenelor și stâlpii de beton; la Tribuna 1, clădirea cu cinci rânduri de ferestre;
+  - stâlpii de oțel în V pornesc de pe balcon și urcă înclinați spre carcasă, legați de două inele orizontale;
+  - sub „val”, 18 lamele orizontale de aluminiu.
 - **Scările dintre teren și podium** sunt doar cele din OpenStreetMap: una la nord și două spre Tribuna 2. Spre sud se urcă pe esplanadă: la mijloc în trepte, pe laturi pe rampe. Nu există lifturi pe podium. Unde sursele nu arată scări, nu am pus.
-- **Porțile cu turnichete** sunt sub streașina fațadei, la cele 21 de accese din planul oficial: turnichete tripod, cititoare de bilete și bare de dirijare. Numele porților sunt cele de pe bilete (Poarta 6, Poarta 8, Peluza Sud, Tribuna 1, VIP / Loje, Acces oaspeți).
+- **Porțile cu turnichete** sunt în deschiderile din peretele fațadei, la cele 21 de accese din planul oficial: turnichete tripod cu cititoare de bilete, fără garduri sau cadre metalice în față. Numele porților sunt cele de pe bilete (Poarta 6, Poarta 8, Peluza Sud, Tribuna 1, VIP / Loje, Acces oaspeți).
 - **Esplanada Stadion** coboară spre Bd. Ilie Balaci:
   - pe mijloc, cinci linii ondulate de câte cinci trepte; pe laturi, rampe;
-  - dale de granit de 60×40 cm;
-  - gazon ridicat cu ziduri-bancă de beton, copaci și stâlpi de iluminat.
-- **Marginea de sud a podiumului:** nu are goluri; cele două spații verzi de acolo (OSM) sunt straturi de gazon ridicate, la nivelul podiumului, cu zid-bancă.
+  - pavele gri în spic;
+  - gazon ridicat cu ziduri-bancă de beton și arbuști tunși pe margini, copaci și stâlpi de iluminat.
+- **Inscripția „CRAIOVA · CETATEA · BANIEI”:** litere albe de 1,6 m, sus pe esplanadă, în fața celor trei jardiniere de beton de 1,2 m (cu arbuști; la CETATEA și două tufe de iarbă ornamentală). Jardinierele sunt cele trei zone de la marginea de sud a podiumului din OSM, deci nu sunt goluri.
 - **Statuia lui Ion Oblemenco:** bronz, pe soclu de granit cu placă, pe esplanadă, la poziția din OSM.
 - **Imaginea satelit:** umbra stadionului „pictată” în ea e luminată, ca terenul de la nord să nu pară pătat.
 
@@ -222,12 +228,12 @@ Fără `DATABASE_URL`, site-ul funcționează doar ca hartă: se pot explora loc
 - **Clădirile și străzile** vin din OpenStreetMap (`public/data/craiova.json`, generat de `npm run osm`): 6.024 de clădiri pe o rază de 1 km, extrudate după contur și numărul de etaje (Sala Polivalentă, Malmo Office Tower, blocurile A0–A4 etc.). Acoperișurile sunt texturate cu imaginea satelit, iar numele străzilor apar în vederea de ansamblu.
 - **Copacii** sunt detectați automat din imaginea satelit (coroanele verzi), deci stau unde sunt și în realitate. De aproape sunt modelați ca arborii reali: foioasele au trunchi cu ramuri și coroana din 110 mănunchiuri de frunze decupate, coniferele au 13 etaje de ramuri cu ace; departe sunt plane cu imaginea unei coroane.
 - **Tribunele** sunt reconstituite după fotografiile din interior: inelul de jos are 16 rânduri peste tot, iar cel de sus are de la 38 de rânduri la mijlocul laturilor până la 16 în colțuri. Marginea de sus urcă și coboară în trepte, cu pereți albi în spate, vomitoare la jumătatea inelului, balustradă de sticlă pe culoar, grindă inelară cu stâlpi și cupolă din arce de oțel.
-- **Fațada:** placajul alb e doar deasupra „valului”. Dedesubt se văd structura albă în X, lamelele de aluminiu și clădirea vitrată de pe mai multe niveluri.
+- **Fațada:** placajul alb e doar deasupra „valului”. Dedesubt se văd lamelele de aluminiu, stâlpii de oțel în V și, în umbră, spatele tribunelor.
 - **Detalii verificate pe fotografiile stadionului nou:**
   - scaunele sunt toate albastre;
   - vomitoarele se deschid pe culoarul dintre inele și au numărul sectorului deasupra;
   - locurile din loje sunt pe terase, în fața geamurilor;
-  - fațada are 9 lamele orizontale sub „val” și stâlpi care se ramifică în V;
+  - fațada are lamele orizontale dese sub „val” și stâlpi de oțel în V;
   - cupola e o structură spațială albă deasă;
   - stadionul stă pe un podium pietonal (pasarela) cu pavaj gri, ziduri de beton și trepte de granit, poziționate după OpenStreetMap.
 - **Stadionul** e așezat și orientat după conturul real din OpenStreetMap: terenul e rotit cu 12,4° față de nord, iar carcasa are 207 × 230 m. Soarele are aceeași poziție ca în imaginea satelit, ca umbrele reale să se potrivească.

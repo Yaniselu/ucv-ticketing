@@ -263,3 +263,45 @@ export function foliageMaterial(map, { alphaTest = 0.45 } = {}) {
   m.customProgramCacheKey = () => 'foliage-v1'
   return m
 }
+
+// smoc de iarbă ornamentală înaltă: fire lungi, arcuite, pe fond transparent
+export function grassTuftTexture() {
+  const S = 256
+  const c = document.createElement('canvas')
+  c.width = c.height = S
+  const g = c.getContext('2d')
+  const r = rng(91)
+  g.clearRect(0, 0, S, S)
+  for (let k = 0; k < 140; k++) {
+    const x0 = S / 2 + (r() - 0.5) * 40
+    const lean = (r() - 0.5) * 160
+    const h = S * (0.6 + r() * 0.38)
+    const v = 150 + r() * 100
+    g.strokeStyle = `rgb(${v},${v},${v * 0.92})`
+    g.lineWidth = 1.2 + r() * 1.6
+    g.beginPath()
+    g.moveTo(x0, S)
+    g.quadraticCurveTo(x0 + lean * 0.3, S - h * 0.6, x0 + lean, S - h)
+    g.stroke()
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+// trei carduri verticale încrucișate (înălțime 1, lățime 1)
+export function grassTuftGeometry() {
+  const out = { pos: [], uv: [], nrm: [], shade: [] }
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI
+    const dx = Math.cos(a) * 0.5, dz = Math.sin(a) * 0.5
+    const v = [[-dx, 0, -dz], [dx, 0, dz], [dx, 1, dz], [-dx, 1, -dz]]
+    const uvs = [[0, 0], [1, 0], [1, 1], [0, 1]]
+    for (const j of [0, 1, 2, 0, 2, 3]) {
+      out.pos.push(...v[j])
+      out.uv.push(...uvs[j])
+      out.nrm.push(0, 1, 0)
+      out.shade.push(0.75 + 0.3 * v[j][1])
+    }
+  }
+  return finish(out)
+}

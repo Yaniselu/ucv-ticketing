@@ -575,3 +575,93 @@ export function wheelchairTexture() {
   g.beginPath(); g.moveTo(60, 70); g.lineTo(80, 70); g.stroke()
   return tex(c)
 }
+
+// interiorul văzut prin structura deschisă a fațadei: în umbră, cu spatele gradenelor de sus (grinzi
+// înclinate și trepte), plăcile culoarelor și stâlpii de beton (o dală = 16 m lățime × 1 de înălțime)
+export function openInteriorTexture() {
+  const [c, g] = canvas(512, 512)
+  const grd = g.createLinearGradient(0, 0, 0, 512)
+  grd.addColorStop(0, '#2c3136')
+  grd.addColorStop(1, '#1c2024')
+  g.fillStyle = grd
+  g.fillRect(0, 0, 512, 512)
+  // spatele treptelor: benzi înclinate, mai deschise sus (lumina din bol)
+  for (let y = 40; y < 400; y += 14) {
+    g.fillStyle = `rgba(120,128,136,${0.05 + 0.1 * (1 - y / 400)})`
+    g.fillRect(0, y, 512, 5)
+  }
+  // grinzile de beton înclinate și stâlpii, la 8 m
+  g.fillStyle = 'rgba(150,156,162,0.35)'
+  for (const x of [0, 256]) {
+    g.beginPath()
+    g.moveTo(x + 10, 512)
+    g.lineTo(x + 34, 512)
+    g.lineTo(x + 34 + 120, 40)
+    g.lineTo(x + 10 + 120, 40)
+    g.fill()
+    g.fillRect(x + 220, 330, 22, 182)
+  }
+  // placa culoarului de sus și balustrada lui
+  g.fillStyle = 'rgba(170,176,180,0.55)'
+  g.fillRect(0, 300, 512, 12)
+  g.fillStyle = 'rgba(190,196,200,0.4)'
+  for (let x = 0; x < 512; x += 12) g.fillRect(x, 268, 2, 32)
+  g.fillRect(0, 266, 512, 3)
+  const t = tex(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  return t
+}
+
+// beton aparent gri deschis, cu rosturi orizontale (peretele porților de la nivelul podiumului)
+export function gateWallTexture() {
+  const [c, g] = canvas(256, 256)
+  const img = g.createImageData(256, 256)
+  let s = 7
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647)
+  for (let i = 0; i < 256 * 256; i++) {
+    const v = 188 + (r() - 0.5) * 16
+    img.data[i * 4] = v
+    img.data[i * 4 + 1] = v + 1
+    img.data[i * 4 + 2] = v + 3
+    img.data[i * 4 + 3] = 255
+  }
+  g.putImageData(img, 0, 0)
+  g.fillStyle = 'rgba(90,96,100,0.55)'
+  g.fillRect(0, 0, 256, 2)
+  g.fillRect(0, 128, 256, 2)
+  g.fillRect(0, 0, 2, 256)
+  const t = tex(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  return t
+}
+
+// clădirea Tribunei 1 văzută din afară (deasupra porților): beton deschis cu benzi de ferestre pe
+// 5 niveluri (o dală = 16 m lățime × toată înălțimea, de la balcon la grinda inelară)
+export function t1BuildingTexture() {
+  const [c, g] = canvas(512, 640)
+  g.fillStyle = '#cfd2d2'
+  g.fillRect(0, 0, 512, 640)
+  const floors = 5
+  const fh = 640 / floors
+  for (let f = 0; f < floors; f++) {
+    const y0 = f * fh
+    // placa de beton
+    g.fillStyle = '#b9bdbe'
+    g.fillRect(0, y0 + fh - 10, 512, 10)
+    // ferestrele: 4 pe dală, cu montanți
+    for (let k = 0; k < 4; k++) {
+      const x = 22 + k * 128
+      const grd = g.createLinearGradient(0, y0 + 26, 0, y0 + fh - 26)
+      grd.addColorStop(0, '#5d6b78')
+      grd.addColorStop(1, '#3a4651')
+      g.fillStyle = grd
+      g.fillRect(x, y0 + 30, 84, fh - 62)
+      g.fillStyle = 'rgba(220,226,230,0.85)'
+      g.fillRect(x + 41, y0 + 30, 3, fh - 62)
+      g.fillRect(x, y0 + 30 + (fh - 62) * 0.62, 84, 3)
+    }
+  }
+  const t = tex(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  return t
+}

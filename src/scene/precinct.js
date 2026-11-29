@@ -18,6 +18,8 @@ import { paverMaterial, asphaltMaterial, grassMaterial, concreteMaterial } from 
 import { beam } from './geom.js'
 import { carMeshes } from './cars.js'
 import { buildStatue } from './statue.js'
+import { wordGlyphs } from './letters.js'
+import { deciduousCrown, foliageMaterial, leafClusterTexture, grassTuftGeometry, grassTuftTexture } from './trees.js'
 
 export const DECK_Y = 4.6 // fața de sus a podiumului (parterul are ~3,8 m liberi)
 const SLAB = 0.85 // grosimea planșeului + grinda de margine
@@ -82,7 +84,8 @@ function edgeFrame(t) {
 }
 
 // ce se află sub marginea podiumului, pe unghiuri (grade; 0 = est, 90 = sud)
-const ZONES = [[-180, -128, 'bank'], [-128, -88, 'open'], [-88, 25, 'grille'], [25, 45, 'open'], [45, 129, 'south'], [129, 133, 'bank'], [133, 150, 'open'], [150, 181, 'bank']]
+// vest (Tribuna 1) și colțurile de vest: podiumul pe stâlpi albi, cu parterul vitrat dedesubt (Street View)
+const ZONES = [[-180, -128, 'grille'], [-128, -88, 'open'], [-88, 25, 'grille'], [25, 45, 'open'], [45, 129, 'south'], [129, 133, 'grille'], [133, 150, 'open'], [150, 181, 'grille']]
 const zoneOf = (t) => {
   const d = degOf(t)
   for (const [a, b, k] of ZONES) if (d >= a && d < b) return k
@@ -380,7 +383,7 @@ export function precinctRings() {
   return [outerRing, ESPLANADE, GRASS.west, GRASS.eastA, GRASS.eastB]
 }
 // copacii de pe esplanadă și din straturile de gazon de la marginea de sud (ca în imaginile din satelit)
-const TREES = [[-50, 150], [-47, 128], [-53, 162], [78, 150], [69, 166], [84, 128], [74, 140], [66, 112], [60, 128], [-30, 116], [-1, 122]]
+const TREES = [[-50, 150], [-47, 128], [-53, 162], [78, 150], [69, 166], [84, 128], [74, 140], [66, 112], [60, 128]]
 export function precinctTrees() {
   return TREES.map(([x, z]) => [x, z, lastSurfaceAt?.(x, z)?.y ?? 0])
 }
@@ -451,11 +454,15 @@ export function buildPrecinct(root, { lowSpec = false } = {}) {
   // cele trei zone de la marginea de sud (OSM le scoate din esplanadă) sunt la nivelul platoului de sus:
   // nu sunt goluri; A e pavată, B și C sunt straturi de gazon ridicate
   const esp = PC.union(mp(toPts(ESPLANADE)), wellsMP)
-  const lawnsRaw = { west: mp(toPts(GRASS.west)), eastA: mp(toPts(GRASS.eastA)), eastB: mp(toPts(GRASS.eastB)), wellB: mp(wells.B), wellC: mp(wells.C) }
+  const lawnsRaw = { west: mp(toPts(GRASS.west)), eastA: mp(toPts(GRASS.eastA)), eastB: mp(toPts(GRASS.eastB)) }
   const upperOut = PC.difference(PC.union(esp, ...Object.values(lawnsRaw)), [[outer]], bridgesMP)
   const lawns = Object.fromEntries(Object.entries(lawnsRaw).map(([k, v]) => [k, PC.intersection(v, upperOut)]))
   const lawnsAll = PC.union(...Object.values(lawns))
-  const paved = PC.difference(upperOut, lawnsAll)
+  // cele trei jardiniere de beton din fața stadionului (cu literele CRAIOVA / CETATEA / BANIEI în față)
+  const planters = PC.intersection(wellsMP, upperOut)
+  const planterBB = bboxOf(planters)
+  const PLANTER_Y = DECK_Y + 1.2
+  const paved = PC.difference(upperOut, lawnsAll, planters)
   const strip = [[[CX0, 95], [CX1, 95], [CX1, 190], [CX0, 190], [CX0, 95]]]
   const centerMP = PC.intersection(paved, [strip])
   const sideMP = PC.difference(paved, [strip])
@@ -504,6 +511,7 @@ export function buildPrecinct(root, { lowSpec = false } = {}) {
       const a = inStair(s, x, z)
       if (a !== null) return { y: s.prof.h(a), kind: 'stair' }
     }
+    if (inMulti(planters, x, z, planterBB)) return { y: PLANTER_Y, kind: 'planter' }
     for (const [k, m] of Object.entries(lawns)) if (inMulti(m, x, z, lawnBB[k])) return { y: sideH(x, z) + BED, kind: 'lawn' }
     for (const b of bandPatches) if (inMulti(b.multi, x, z, b.bb)) return { y: b.y, kind: 'band' }
     if (inMulti(sideMP, x, z, sideBB)) return { y: sideH(x, z), kind: 'side' }
@@ -516,7 +524,7 @@ export function buildPrecinct(root, { lowSpec = false } = {}) {
   const size = lowSpec ? 512 : 1024
   const M = {
     asphalt: asphaltMaterial({ size }),
-    plaza: paverMaterial('dale', { size }),
+    plaza: paverMaterial('spic', { size }),
     lawn: Object.assign(grassMaterial({ size }), { vertexColors: true }),
     riser: concreteMaterial({ tone: 112, color: 0xd6d8dc }),
     wall: concreteMaterial({ tone: 196 }),
@@ -545,6 +553,7 @@ export function buildPrecinct(root, { lowSpec = false } = {}) {
   for (const b of bandPatches) fillMulti(B.plaza, b.multi, () => b.y)
   fillMulti(B.plaza, gridSplit(sideMP, 4), sideH)
   for (const m of Object.values(lawns)) fillMulti(B.lawn, gridSplit(m, 3), (x, z) => sideH(x, z) + BED)
+  fillMulti(B.lawn, gridSplit(planters, 3), () => PLANTER_Y - 0.08)
   // fundul curților de lumină
   const wellGround = new Buf()
   // iarba de lângă podium văzută pe satelit (în afara podiumului, a scărilor și a peluzelor din OSM)
@@ -562,7 +571,7 @@ export function buildPrecinct(root, { lowSpec = false } = {}) {
   const W = { wall: new Buf(), seat: new Buf(), white: new Buf(), granite: new Buf(), seatTop: new Buf() }
   const rails = [] // [x0, z0, y0, x1, z1, y1, nx, nz, tip]
   const front = [] // bucățile din marginea podiumului sub care e parterul liber
-  const BAR_TYPES = { open: 'parapet', grille: 'bars', bank: 'parapet', south: 'glass', glass: 'glass' }
+  const BAR_TYPES = { open: 'parapet', grille: 'parapet', bank: 'parapet', south: 'glass', glass: 'glass' }
   function boundary(multi, selfY, kind) {
     for (const p of multi) {
       for (const ring of p) {
@@ -651,7 +660,7 @@ export function buildPrecinct(root, { lowSpec = false } = {}) {
         const m = offsetOf(mx, mz)
         tip = BAR_TYPES[zoneOf(angleAt(mx, mz, m))] || 'bars'
       }
-      if (kind === 'lawn') tip = 'none'
+      if (kind === 'lawn' || kind === 'planter') tip = 'none'
       if (tip !== 'none') rails.push([p0[0], p0[1], yIn0, p1[0], p1[1], yIn1, nx, nz, tip])
     }
   }
@@ -659,6 +668,7 @@ export function buildPrecinct(root, { lowSpec = false } = {}) {
   for (const b of bandPatches) boundary(b.multi, () => b.y, 'band')
   boundary(sideMP, sideH, 'side')
   for (const m of Object.values(lawns)) boundary(m, (x, z) => sideH(x, z) + BED, 'lawn')
+  boundary(planters, () => PLANTER_Y, 'planter')
 
   // ── treptele scărilor (podiumul ↔ terenul)
   const railsGeo = []
@@ -728,7 +738,6 @@ export function buildPrecinct(root, { lowSpec = false } = {}) {
 
   // ── fronturile parterului: stâlpi (în V sub console), grilaje de oțel, vitrine, mașini
   const colGeo = []
-  const grille = new Buf()
   const shop = new Buf()
   const groundCars = []
   const bayLines = []
@@ -759,11 +768,10 @@ export function buildPrecinct(root, { lowSpec = false } = {}) {
           cols.push({ x: f.p0[0] + (f.p1[0] - f.p0[0]) * u - f.nx * 0.5, z: f.p0[1] + (f.p1[1] - f.p0[1]) * u - f.nz * 0.5, nx: f.nx, nz: f.nz, floor: f.floor })
           nextCol += 8.4
         }
-        // între stâlpi: grilaj (parter tehnic) sau vitrină (curțile de lumină)
+        // între stâlpi: parterul retras, cu uși și vitrine
         const a = [f.p0[0] - f.nx * 0.5, f.p0[1] - f.nz * 0.5]
         const b = [f.p1[0] - f.nx * 0.5, f.p1[1] - f.nz * 0.5]
-        if (r.type === 'grille') grille.quad([a[0], f.floor, a[1]], [b[0], f.floor, b[1]], [b[0], yb, b[1]], [a[0], yb, a[1]], [s / 2, 0], [(s + L) / 2, 0], [(s + L) / 2, 1], [s / 2, 1], [f.nx, 0, f.nz])
-        if (r.type === 'glass') shop.quad([a[0] - f.nx * 1.5, f.floor, a[1] - f.nz * 1.5], [b[0] - f.nx * 1.5, f.floor, b[1] - f.nz * 1.5], [b[0] - f.nx * 1.5, yb, b[1] - f.nz * 1.5], [a[0] - f.nx * 1.5, yb, a[1] - f.nz * 1.5], [s / 5, 0], [(s + L) / 5, 0], [(s + L) / 5, 1], [s / 5, 1], [f.nx, 0, f.nz])
+        if (r.type === 'grille' || r.type === 'glass') shop.quad([a[0] - f.nx * 1.5, f.floor, a[1] - f.nz * 1.5], [b[0] - f.nx * 1.5, f.floor, b[1] - f.nz * 1.5], [b[0] - f.nx * 1.5, yb, b[1] - f.nz * 1.5], [a[0] - f.nx * 1.5, yb, a[1] - f.nz * 1.5], [s / 5, 0], [(s + L) / 5, 0], [(s + L) / 5, 1], [s / 5, 1], [f.nx, 0, f.nz])
         s += L
       }
       for (const c of cols) {
@@ -775,10 +783,8 @@ export function buildPrecinct(root, { lowSpec = false } = {}) {
           colGeo.push(beam([c.x, y0, c.z], [c.x - tx * 1.7, yb, c.z - tz * 1.7], 0.22, 6))
           colGeo.push(new THREE.BoxGeometry(0.8, 0.5, 0.8).translate(c.x, y0 + 0.25, c.z).toNonIndexed())
         } else {
-          const g = new THREE.BoxGeometry(0.6, yb - y0, 0.6)
-          g.rotateY(Math.atan2(c.nx, c.nz))
-          g.translate(c.x, (y0 + yb) / 2, c.z)
-          colGeo.push(g.toNonIndexed())
+          // stâlpii albi rotunzi de sub podium (fotografiile de la nord și vest)
+          colGeo.push(new THREE.CylinderGeometry(0.32, 0.32, yb - y0, 14).translate(c.x, (y0 + yb) / 2, c.z).toNonIndexed())
         }
       }
       // parcarea: rânduri de locuri perpendiculare pe fațadă, sub planșeu
@@ -864,8 +870,6 @@ export function buildPrecinct(root, { lowSpec = false } = {}) {
   add(mesh(R.glass, M.glass, { receive: false }))
   if (capGeo.length || railsGeo.length) add(mesh(mergeGeometries([...capGeo, ...railsGeo]), M.steel))
   if (colGeo.length) add(mesh(mergeGeometries(colGeo), M.white, { cast: true }))
-  const grilleTex = barsTexture({ gap: 0.13, bar: 0.04, h: 3.7 })
-  add(mesh(grille, new THREE.MeshStandardMaterial({ map: grilleTex, alphaTest: 0.35, side: THREE.DoubleSide, metalness: 0.7, roughness: 0.4 })))
   add(mesh(shop, new THREE.MeshStandardMaterial({ map: storefrontTexture(), roughness: 0.15, metalness: 0.4 })))
   // liniile locurilor de parcare
   if (bayLines.length) {
@@ -897,6 +901,98 @@ export function buildPrecinct(root, { lowSpec = false } = {}) {
 
   // ── porțile cu turnichete (sub streașina fațadei, în fața ușilor vitrate) – numele ca pe bilete
   buildGates(group, M)
+
+  // ── inscripția CRAIOVA · CETATEA · BANIEI: litere albe de 1,6 m în fața celor trei jardiniere
+  // (vest → est, citite de pe esplanadă), fiecare literă urmărind marginea de sud a jardinierei
+  {
+    const H = 1.6
+    const words = [['CRAIOVA', [[-38.7, 122.6], [-23.9, 127.3]]], ['CETATEA', [[-10.23, 127.35], [6.47, 128.95]]], ['BANIEI', [[18.4, 126.5], [36.4, 122.3]]]]
+    const geos = []
+    for (const [word, chain] of words) {
+      const segs = []
+      let tot = 0
+      for (let i = 0; i < chain.length - 1; i++) {
+        const [a, b] = [chain[i], chain[i + 1]]
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1])
+        segs.push({ a, b, L, s0: tot })
+        tot += L
+      }
+      for (const gl of wordGlyphs(word, 0.16)) {
+        const sAt = tot / 2 + gl.x * H
+        const sg = segs.find((q) => sAt <= q.s0 + q.L) || segs[segs.length - 1]
+        const f = (sAt - sg.s0) / sg.L
+        const dx = (sg.b[0] - sg.a[0]) / sg.L, dz = (sg.b[1] - sg.a[1]) / sg.L
+        const nx = -dz, nz = dx // spre sud (spre esplanadă)
+        const x = sg.a[0] + (sg.b[0] - sg.a[0]) * f + nx * 0.45
+        const z = sg.a[1] + (sg.b[1] - sg.a[1]) * f + nz * 0.45
+        const m4 = new THREE.Matrix4().compose(new THREE.Vector3(x, DECK_Y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(nx, nz)), new THREE.Vector3(H, H, H))
+        for (const g of gl.geos) geos.push(g.applyMatrix4(m4))
+      }
+    }
+    const letters = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: 0.5, metalness: 0.05 }))
+    letters.castShadow = true
+    letters.receiveShadow = true
+    group.add(letters)
+  }
+
+  // ── plantele: arbuști tunși pe marginile spațiilor verzi ale esplanadei și în jardiniere, plus
+  // ierburile ornamentale înalte din jardiniera din mijloc
+  {
+    const bushes = []
+    const edgeBushes = (multi, yOf, inset, step) => {
+      for (const p of multi) {
+        const ring = p[0]
+        for (let i = 0; i < ring.length - 1; i++) {
+          const [a, b] = [ring[i], ring[i + 1]]
+          const L = Math.hypot(b[0] - a[0], b[1] - a[1])
+          for (let u = step / 2; u < L; u += step) {
+            const x = a[0] + ((b[0] - a[0]) * u) / L, z = a[1] + ((b[1] - a[1]) * u) / L
+            // spre interior: punctul mutat perpendicular care e în poligon
+            const nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L
+            for (const sg of [1, -1]) {
+              const px = x + nx * inset * sg, pz = z + nz * inset * sg
+              if (inMulti(multi, px, pz)) {
+                bushes.push([px, yOf(px, pz), pz, 0.42 + ((u * 7.13) % 1) * 0.22])
+                break
+              }
+            }
+          }
+        }
+      }
+    }
+    for (const m of Object.values(lawns)) edgeBushes(m, (x, z) => sideH(x, z) + BED, 0.75, 0.95)
+    // jardinierele: plantate des
+    for (let x = planterBB[0]; x <= planterBB[2]; x += 1.25) {
+      for (let z = planterBB[1]; z <= planterBB[3]; z += 1.25) {
+        const jx = x + Math.sin(z * 3.1) * 0.3, jz = z + Math.cos(x * 2.7) * 0.3
+        if (inMulti(planters, jx, jz) && inMulti(planters, jx + 0.5, jz) && inMulti(planters, jx - 0.5, jz)) bushes.push([jx, PLANTER_Y - 0.08, jz, 0.5 + ((jx * 3.7) % 1) * 0.18])
+      }
+    }
+    const crown = deciduousCrown(26, 5)
+    const bm = new THREE.InstancedMesh(crown, foliageMaterial(leafClusterTexture()), bushes.length)
+    const m4 = new THREE.Matrix4()
+    const q = new THREE.Quaternion()
+    const up = new THREE.Vector3(0, 1, 0)
+    const col = new THREE.Color()
+    bushes.forEach(([x, y, z, r], k) => {
+      m4.compose(new THREE.Vector3(x, y + r * 0.62, z), q.setFromAxisAngle(up, (x * 13.1 + z) % 6.28), new THREE.Vector3(r, r * 0.75, r))
+      bm.setMatrixAt(k, m4)
+      bm.setColorAt(k, col.setHSL(0.27 + ((x * 1.7) % 1) * 0.04, 0.42, 0.24 + ((z * 2.3) % 1) * 0.05))
+    })
+    bm.computeBoundingSphere()
+    group.add(bm)
+    // ierburile ornamentale (miscanthus) de lângă literele CETATEA
+    const tufts = [[-6.2, 125.2], [3.4, 126.4]]
+    const tg = grassTuftGeometry()
+    const tm = new THREE.InstancedMesh(tg, foliageMaterial(grassTuftTexture(), { alphaTest: 0.35 }), tufts.length)
+    tufts.forEach(([x, z], k) => {
+      m4.compose(new THREE.Vector3(x, PLANTER_Y - 0.08, z), q.setFromAxisAngle(up, k * 0.9), new THREE.Vector3(1.1, 1.5, 1.1))
+      tm.setMatrixAt(k, m4)
+      tm.setColorAt(k, col.set(0xd9c27e))
+    })
+    tm.computeBoundingSphere()
+    group.add(tm)
+  }
 
   // ── esplanada: statuia lui Ion Oblemenco și stâlpii de iluminat
   {
@@ -1007,8 +1103,8 @@ function buildGates(group, M) {
   ACCESS_POINTS.forEach(([mx, my, n, kind]) => {
     const t = Math.atan2(-(mx - cx) / rx, (my - cy) / ry)
     const deg = (t * 180) / Math.PI
-    // pe podium, între fațada vitrată și stâlpii în X
-    const D = -3.4
+    // în deschiderea din peretele porților (linia fațadei e la D = -5,5), puțin spre interior
+    const D = -6.1
     const px = (FOOT.ax + D) * Math.cos(t)
     const pz = (FOOT.az + D) * Math.sin(t)
     const nrm = new THREE.Vector2(Math.cos(t) / FOOT.ax, Math.sin(t) / FOOT.az).normalize()
@@ -1024,26 +1120,19 @@ function buildGates(group, M) {
         rotors.push([px + tx * o, pz + tz * o, rot])
         readers.push([px + tx * o, pz + tz * o, rot])
       }
-      // barele de dirijare a cozii, 2,4 m spre exterior
-      const bx = px + tx * o + nrm.x * 0.55
-      const bz = pz + tz * o + nrm.y * 0.55
-      const ex = bx + nrm.x * 2.4
-      const ez = bz + nrm.y * 2.4
-      posts.push(beam([bx, DECK_Y + 1.0, bz], [ex, DECK_Y + 1.0, ez], 0.025, 6))
-      posts.push(beam([ex, DECK_Y, ez], [ex, DECK_Y + 1.02, ez], 0.03, 6))
     }
     if (!n) {
       // poarta batantă largă pentru scaune cu rotile
       posts.push(beam([px - tx * 0.6, DECK_Y + 1.0, pz - tz * 0.6], [px + tx * 0.6, DECK_Y + 1.0, pz + tz * 0.6], 0.03, 6))
       posts.push(beam([px - tx * 0.6, DECK_Y + 0.15, pz - tz * 0.6], [px + tx * 0.6, DECK_Y + 0.15, pz + tz * 0.6], 0.03, 6))
     }
-    // portalul cu numele porții
-    const half = Math.max(1.6, (lanes * pitch) / 2 + 0.6)
-    for (const sd of [-1, 1]) posts.push(beam([px + tx * half * sd, DECK_Y, pz + tz * half * sd], [px + tx * half * sd, DECK_Y + 3.4, pz + tz * half * sd], 0.06, 8))
-    posts.push(beam([px - tx * half, DECK_Y + 3.4, pz - tz * half], [px + tx * half, DECK_Y + 3.4, pz + tz * half], 0.05, 6))
+    // plăcuța cu numele porții, pe buiandrugul de deasupra deschiderii
+    const half = Math.max(1.8, (lanes * pitch) / 2 + 0.75)
     const [title, sub, color] = gateName(deg, kind)
-    const board = signBoard(title, color, Math.min(2 * half - 0.2, 3.4), 0.85, sub)
-    board.position.set(px + nrm.x * 0.08, DECK_Y + 2.9, pz + nrm.y * 0.08)
+    const board = signBoard(title, color, Math.min(2 * half - 0.3, 3.4), 0.85, sub)
+    const wx = (FOOT.ax - 5.5) * Math.cos(t) + nrm.x * 0.06
+    const wz = (FOOT.az - 5.5) * Math.sin(t) + nrm.y * 0.06
+    board.position.set(wx, DECK_Y + 3.55, wz)
     board.rotation.y = rot
     signs.push(board)
   })
@@ -1063,6 +1152,6 @@ function buildGates(group, M) {
   group.add(inst(cab, M.steel, cabs))
   group.add(inst(rotor, M.steel, rotors))
   group.add(inst(reader, new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x2bd46b, emissiveIntensity: 0.9, roughness: 0.3 }), readers))
-  group.add(new THREE.Mesh(mergeGeometries(posts), M.steel))
+  if (posts.length) group.add(new THREE.Mesh(mergeGeometries(posts), M.steel))
   for (const s of signs) group.add(s)
 }
